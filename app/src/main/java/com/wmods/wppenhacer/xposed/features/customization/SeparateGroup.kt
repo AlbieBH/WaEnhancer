@@ -34,6 +34,9 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
         Dispatchers.IO + SupervisorJob() + WaeCoroutineExceptionHandler
     )
 
+    @Volatile
+    private var unreadChatsSnapshot: List<Any>? = null
+
     companion object {
         const val CHATS = 200
         const val STATUS = 300
@@ -126,6 +129,22 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
         val emptyBadgeClass = Unobfuscator.loadEnableCountTabEmptyBadgeClass(classLoader)
         logDebug(Unobfuscator.getMethodDescriptor(enableCountMethod))
 
+        try {
+            val unreadChatsMethod = Unobfuscator.loadUnreadChatsSetMethod(classLoader)
+            if (unreadChatsMethod == null) {
+                logDebug("Unread chats set not found, counting unread chats from the database")
+            } else {
+                unreadChatsMethod.hook {
+                    after {
+                        val chats = result as? Collection<*> ?: return@after
+                        unreadChatsSnapshot = chats.filterNotNull()
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            logDebug(e)
+        }
+
         enableCountMethod.hook {
             before {
                 val indexTab = args[2] as Int
@@ -172,6 +191,22 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
     }
 
     fun getUnseenChatCounts(): UnseenChatCounts {
+        val snapshot = unreadChatsSnapshot
+        if (snapshot != null) {
+            var chatCount = 0
+            var groupCount = 0
+            for (jid in snapshot) {
+                val userJid = FMessageWpp.UserJid(jid)
+                if (userJid.isNull) continue
+                if (userJid.isGroup || userJid.isBroadcast) {
+                    groupCount++
+                } else if (userJid.isContact) {
+                    chatCount++
+                }
+            }
+            return UnseenChatCounts(chatCount = chatCount, groupCount = groupCount)
+        }
+
         val db = MessageStore.getInstance().getDatabase()
             ?: return UnseenChatCounts(chatCount = 0, groupCount = 0)
 
@@ -182,6 +217,9 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
         FROM chat
         INNER JOIN jid ON jid._id = chat.jid_row_id
         WHERE chat.unseen_message_count <> 0
+          AND chat.hidden = 0
+          AND jid.server <> 'newsletter'
+          AND NOT (jid.user = 'status' AND jid.server = 'broadcast')
           AND chat.archived = 0
           AND chat.chat_lock = 0
           AND (chat.group_type = 0 OR chat.group_type = 6)

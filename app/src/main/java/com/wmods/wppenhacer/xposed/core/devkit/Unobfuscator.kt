@@ -570,6 +570,21 @@ object Unobfuscator {
         }
     }
 
+    @JvmStatic
+    fun loadUnreadChatsSetMethod(classLoader: ClassLoader): Method? {
+        return UnobfuscatorCache.getInstance().getMethodOrNull(classLoader) {
+            val handler = bridge.findMethod {
+                matcher {
+                    name = "handleMessage"
+                    usingStrings("last_seen_community_activity")
+                }
+            }.singleOrNull() ?: return@getMethodOrNull null
+            handler.invokes.filter {
+                it.paramCount == 0 && it.returnTypeName == HashSet::class.java.name
+            }.distinctBy { it.descriptor }.singleOrNull()?.getMethodInstance(classLoader)
+        }
+    }
+
     @Throws(Exception::class)
     @JvmStatic
     fun loadEnableCountTabMethod(classLoader: ClassLoader): Method {
