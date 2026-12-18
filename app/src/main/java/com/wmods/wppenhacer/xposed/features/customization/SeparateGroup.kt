@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.luckypray.dexkit.query.enums.StringMatchType
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Predicate
 import java.util.regex.Pattern
@@ -45,7 +46,9 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
         @JvmField
         @Volatile
         var tabs: List<Int> = emptyList()
-        val tabInstances = ConcurrentHashMap<Int, Any>()
+        private val tabInstances = ConcurrentHashMap<Int, WeakReference<Any>>()
+
+        fun aliveTab(tabId: Int): Any? = tabInstances[tabId]?.get()
 
         fun resolveUserJid(chat: Any): FMessageWpp.UserJid? {
             try {
@@ -155,7 +158,7 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
                 badgeScope.launch {
                     val unseenChatCounts = getUnseenChatCounts()
                     withContext(Dispatchers.Main) {
-                        if (tabs.contains(CHATS) && tabInstances.containsKey(CHATS)) {
+                        if (tabs.contains(CHATS) && aliveTab(CHATS) != null) {
                             val chatsBadge = if (unseenChatCounts.chatCount <= 0) {
                                 ReflectionUtils.getStaticObjectField(emptyBadgeClass, "A00")
                             } else {
@@ -169,7 +172,7 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
                                 args[0], chatsBadge, tabs.indexOf(CHATS)
                             )
                         }
-                        if (tabs.contains(GROUPS) && tabInstances.containsKey(GROUPS)) {
+                        if (tabs.contains(GROUPS) && aliveTab(GROUPS) != null) {
                             val chatsBadge = if (unseenChatCounts.groupCount <= 0) {
                                 ReflectionUtils.getStaticObjectField(emptyBadgeClass, "A00")
                             } else {
@@ -324,7 +327,7 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
                             ReflectionUtils.getObjectField(fragmentField, instance)
                         tabInstances.remove(tabId)
                         if (convFragment != null) {
-                            tabInstances[tabId] = convFragment
+                            tabInstances[tabId] = WeakReference(convFragment)
                         }
                     }
                 }
@@ -344,7 +347,7 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
             after {
                 val tabId = tabs[args[0] as Int]
                 tabInstances.remove(tabId)
-                result?.let { tabInstances[tabId] = it }
+                result?.let { tabInstances[tabId] = WeakReference(it) }
             }
         }
 
@@ -361,7 +364,7 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
 
         fabintMethod.hook {
             after {
-                if (tabInstances[GROUPS] == instance) {
+                if (aliveTab(GROUPS) == instance) {
                     result = GROUPS
                 }
             }
@@ -392,8 +395,8 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
     }
 
     private fun filterChat(thiz: Any, chatsList: List<*>): List<*> {
-        val tabChat = tabInstances[CHATS]
-        val tabGroup = tabInstances[GROUPS]
+        val tabChat = aliveTab(CHATS)
+        val tabGroup = aliveTab(GROUPS)
 
         if (tabChat != thiz && tabGroup != thiz) {
             return chatsList
