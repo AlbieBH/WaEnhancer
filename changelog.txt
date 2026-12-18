@@ -1,5 +1,5 @@
 [NEW]
-* Added support for WhatsApp 2.26.49
+* Added support for WhatsApp 2.26.49.93
 
 [IMPROVED]
 * The Chats and Groups tab badges now count the same unread chats WhatsApp counts, so channels, status and hidden chats no longer raise them and chats marked as unread are counted
@@ -7,5 +7,5 @@
 * WhatsApp starts faster after an update, since several hook lookups now need a single search
 
 [FIXED]
-* Fixed the Home tabs failing to load with "Separate groups" on WhatsApp 2.26.49
+* Fixed the Home tabs failing to load with "Separate groups" on WhatsApp 2.26.49.93
 * Fixed WaEnhancer crashing when the screen was closed or rotated while backing up or restoring stickers
