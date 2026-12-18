@@ -120,9 +120,6 @@ class SeparateGroup(loader: ClassLoader, preferences: SharedPreferences) :
     }
 
     private fun hookTabCount() {
-        val runMethod = Unobfuscator.loadTabCountMethod(classLoader)
-        logDebug(Unobfuscator.getMethodDescriptor(runMethod))
-
         val enableCountMethod = Unobfuscator.loadEnableCountTabMethod(classLoader)
         val badgeWrapperConstructor = Unobfuscator.loadEnableCountTabBadgeWrapper(classLoader)
         val badgeItemConstructor = Unobfuscator.loadEnableCountTabBadgeItem(classLoader)

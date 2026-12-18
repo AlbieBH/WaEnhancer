@@ -572,19 +572,6 @@ object Unobfuscator {
 
     @Throws(Exception::class)
     @JvmStatic
-    fun loadTabCountMethod(classLoader: ClassLoader): Method {
-        return UnobfuscatorCache.getInstance().getMethod(classLoader) {
-            findFirstMethodUsingStrings(
-                classLoader,
-                StringMatchType.Contains,
-                "required free space should be > 0"
-            )
-                ?: throw Exception("TabCount method not found")
-        }
-    }
-
-    @Throws(Exception::class)
-    @JvmStatic
     fun loadEnableCountTabMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
             findFirstMethodUsingStrings(
