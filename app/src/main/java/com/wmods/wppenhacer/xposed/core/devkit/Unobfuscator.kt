@@ -496,12 +496,30 @@ object Unobfuscator {
     @JvmStatic
     fun loadTabNameMethod(classLoader: ClassLoader): Method {
         return UnobfuscatorCache.getInstance().getMethod(classLoader) {
+            val adapterClass = bridge.findClass {
+                matcher {
+                    usingStrings("TabsPagerAdapter/getItem position=")
+                }
+            }.firstOrNull()
+
+            if (adapterClass != null) {
+                val byAdapter = adapterClass.findMethod {
+                    matcher {
+                        returnType(String::class.java)
+                        paramTypes(Int::class.java.name)
+                        usingNumbers(200, 300, 400)
+                    }
+                }
+                if (byAdapter.isNotEmpty()) {
+                    return@getMethod byAdapter[0].getMethodInstance(classLoader)
+                }
+            }
+
             val byOverrideString = bridge.findMethod {
                 matcher {
                     returnType(String::class.java)
                     paramTypes(Int::class.java.name)
-                    usingStrings("No tab title override for tab id: ")
-                    usingNumbers(200, 300, 400)
+                    usingEqStrings("No tab title override for tab id: ")
                 }
             }
             if (byOverrideString.isNotEmpty()) {
